@@ -636,26 +636,22 @@ html, body {
 }
 
 /* =============================================
-   SCENE BACKGROUND (inside penguin frame)
+   SCENE BACKGROUND (full page)
    ============================================= */
 
-#scene-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+body.has-scene {
+  background-image: var(--scene-url);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  z-index: 0;
 }
 
-#scene-bg.hidden { display: none; }
-
-#penguin-img {
-  position: relative;
-  z-index: 1;
-}
+/* =============================================
+   PENGUIN ACCESSORY OVERLAY
+   ============================================= */
 
 #penguin-accessory {
   position: absolute;
@@ -706,14 +702,21 @@ html, body {
 }
 
 /* =============================================
-   TO-DO LIST
+   TO-DO LIST (SIDEBAR)
    ============================================= */
 
 #todo-section {
-  width: 100%;
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 240px;
   border: var(--border-w) solid var(--border);
   background: var(--bg-card);
   box-shadow: 5px 5px 0px var(--shadow);
+  z-index: 100;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
 }
 
 #todo-header {
@@ -722,10 +725,13 @@ html, body {
   align-items: center;
   padding: 10px 14px;
   border-bottom: var(--border-w) solid var(--border);
+  flex-shrink: 0;
 }
 
 #todo-body {
   padding: 10px 14px;
+  overflow-y: auto;
+  flex: 1;
 }
 
 #todo-body.hidden { display: none; }
@@ -935,4 +941,11 @@ html, body {
   #stats-bar { flex-direction: column; align-items: flex-start; }
 
   #wardrobe-grid { grid-template-columns: repeat(3, 1fr); }
+
+  #todo-section {
+    position: static;
+    width: 100%;
+    max-height: none;
+    margin-top: 16px;
+  }
 }

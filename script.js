@@ -65,7 +65,6 @@ const DOM = {
   btnYtPause:        $('btn-yt-pause'),
   themeButtons:      document.querySelectorAll('.btn-theme'),
   // Scene
-  sceneBg:           $('scene-bg'),
   sceneButtons:      document.querySelectorAll('.btn-scene'),
   // Wardrobe
   penguinAccessory:  $('penguin-accessory'),
@@ -231,11 +230,11 @@ function ytPause() {
 function applyScene(sceneId) {
   state.backgroundScene = sceneId;
   if (sceneId === 'none') {
-    DOM.sceneBg.classList.add('hidden');
-    DOM.sceneBg.removeAttribute('src');
+    document.body.classList.remove('has-scene');
+    document.body.style.removeProperty('--scene-url');
   } else {
-    DOM.sceneBg.src = `scenes/${sceneId}.png`;
-    DOM.sceneBg.classList.remove('hidden');
+    document.body.style.setProperty('--scene-url', `url('scenes/${sceneId}.png')`);
+    document.body.classList.add('has-scene');
   }
   DOM.sceneButtons.forEach(btn => {
     btn.classList.toggle('active', btn.dataset.scene === sceneId);
