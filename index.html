@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pinguoro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="crt-overlay"></div>
+
+  <div id="app">
+
+    <!-- TOP BAR -->
+    <header id="header">
+      <span id="logo">PINGUORO</span>
+      <div id="header-controls">
+        <button class="btn-theme active" data-theme="dark"   title="Cozy Dark"></button>
+        <button class="btn-theme"        data-theme="bright" title="Cute Bright"></button>
+        <button class="btn-theme"        data-theme="arctic" title="Arctic Icy"></button>
+        <button id="btn-sound-toggle" class="btn-icon">SFX ON</button>
+        <button id="btn-settings-open" class="btn-icon">SET</button>
+      </div>
+    </header>
+
+    <!-- PENGUIN DISPLAY -->
+    <main id="stage">
+      <div id="penguin-frame">
+        <img id="penguin-img" src="penguin/sleepy.png" alt="Pinguoro the penguin" />
+      </div>
+    </main>
+
+    <!-- PROGRESS BAR (5 blocks = 5 mood stages) -->
+    <div id="progress-bar">
+      <div class="progress-block" id="pb-0"></div>
+      <div class="progress-block" id="pb-1"></div>
+      <div class="progress-block" id="pb-2"></div>
+      <div class="progress-block" id="pb-3"></div>
+      <div class="progress-block" id="pb-4"></div>
+    </div>
+
+    <!-- MODE LABEL + TIMER -->
+    <div id="timer-section">
+      <div id="mode-label">FOCUS</div>
+      <div id="timer-display">25:00</div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div id="controls">
+      <button id="btn-start"  class="btn-primary">START</button>
+      <button id="btn-reset"  class="btn-secondary">RESET</button>
+    </div>
+
+    <!-- STATS: session counter + fish count -->
+    <div id="stats-bar">
+      <div id="session-counter">
+        <span class="stat-label">ROUND</span>
+        <div id="session-blocks">
+          <div class="session-block" id="sb-0"></div>
+          <div class="session-block" id="sb-1"></div>
+          <div class="session-block" id="sb-2"></div>
+          <div class="session-block" id="sb-3"></div>
+        </div>
+      </div>
+      <div id="fish-counter">
+        <span class="stat-label">FISH FED</span>
+        <div id="fish-counter-row">
+          <span id="fish-emoji">🐟</span>
+          <span id="fish-count-display">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIO CONTROLS -->
+    <div id="audio-controls">
+      <span class="stat-label">SFX</span>
+      <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.5" />
+      <span class="stat-label">MUSIC</span>
+      <input type="range" id="vol-ambient" min="0" max="100" step="1" value="30" />
+    </div>
+
+    <!-- YOUTUBE MUSIC -->
+    <div id="yt-controls">
+      <input type="text" id="yt-url-input" placeholder="PASTE YOUTUBE LINK..." value="https://youtu.be/ieoG8yTKv8o" />
+      <button id="btn-yt-load" class="btn-icon">LOAD</button>
+      <button id="btn-yt-play" class="btn-icon">PLAY</button>
+      <button id="btn-yt-pause" class="btn-icon">PAUSE</button>
+    </div>
+    <div id="yt-player-wrap"><div id="yt-player"></div></div>
+
+  </div><!-- #app -->
+
+  <!-- MODAL: Feed the penguin -->
+  <div id="modal-feed" class="modal hidden" role="dialog" aria-modal="true" aria-label="Feed your penguin">
+    <div class="modal-box">
+      <p class="modal-title">SESSION DONE!</p>
+      <p class="modal-subtitle">REWARD YOUR PENGUIN</p>
+      <div id="feed-arena">
+        <img id="modal-penguin" src="penguin/sleepy.png" alt="Pinguoro" />
+        <span id="fish-icon">🐟</span>
+      </div>
+      <p id="feed-instruction">CLICK THE FISH!</p>
+      <div id="modal-actions">
+        <button id="btn-start-break" class="btn-primary">START BREAK</button>
+        <button id="btn-skip-break"  class="btn-secondary">SKIP BREAK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL: Settings -->
+  <div id="panel-settings" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-box">
+      <p class="modal-title">SETTINGS</p>
+      <div class="settings-row">
+        <label for="input-focus-mins">FOCUS (MIN)</label>
+        <input type="number" id="input-focus-mins" min="1" max="99" value="25" />
+      </div>
+      <div class="settings-row">
+        <label for="input-break-mins">BREAK (MIN)</label>
+        <input type="number" id="input-break-mins" min="1" max="99" value="5" />
+      </div>
+      <div id="settings-actions">
+        <button id="btn-settings-save"  class="btn-primary">SAVE</button>
+        <button id="btn-settings-close" class="btn-secondary">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="script.js"></script>
+</body>
+</html>

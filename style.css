@@ -1,0 +1,662 @@
+/* =============================================
+   PINGUORO — Pixel Art Pomodoro Timer
+   ============================================= */
+
+/* =============================================
+   THEME VARIABLES
+   ============================================= */
+
+html[data-theme="dark"] {
+  --bg:          #1a1c2c;
+  --bg-card:     #252740;
+  --text:        #f4f4f4;
+  --text-dim:    #a0a0c0;
+  --accent:      #c56f4b;
+  --accent-hi:   #e8895e;
+  --border:      #f4f4f4;
+  --shadow:      #c56f4b;
+  --pb-fill:     #c56f4b;
+  --sb-fill:     #c56f4b;
+  --btn-text:    #1a1c2c;
+  --swatch-dark:   #1a1c2c;
+  --swatch-bright: #ffe8f0;
+  --swatch-arctic: #0d1b2a;
+}
+
+html[data-theme="bright"] {
+  --bg:          #ffe8f0;
+  --bg-card:     #ffd0e8;
+  --text:        #4a0030;
+  --text-dim:    #7a3060;
+  --accent:      #ff69b4;
+  --accent-hi:   #ff90cc;
+  --border:      #4a0030;
+  --shadow:      #cc3388;
+  --pb-fill:     #ff69b4;
+  --sb-fill:     #ff69b4;
+  --btn-text:    #ffe8f0;
+  --swatch-dark:   #1a1c2c;
+  --swatch-bright: #ffe8f0;
+  --swatch-arctic: #0d1b2a;
+}
+
+html[data-theme="arctic"] {
+  --bg:          #0d1b2a;
+  --bg-card:     #132233;
+  --text:        #e8f4fd;
+  --text-dim:    #8ab4cc;
+  --accent:      #64b5f6;
+  --accent-hi:   #90caf9;
+  --border:      #e8f4fd;
+  --shadow:      #2979c8;
+  --pb-fill:     #64b5f6;
+  --sb-fill:     #64b5f6;
+  --btn-text:    #0d1b2a;
+  --swatch-dark:   #1a1c2c;
+  --swatch-bright: #ffe8f0;
+  --swatch-arctic: #0d1b2a;
+}
+
+/* =============================================
+   SHARED TOKENS
+   ============================================= */
+
+:root {
+  --font:           'Press Start 2P', monospace;
+  --border-w:       4px;
+  --radius:         0px;
+}
+
+/* =============================================
+   RESET & BASE
+   ============================================= */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 10px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+/* =============================================
+   CRT SCANLINE OVERLAY
+   ============================================= */
+
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 0, 0, 0.06) 2px,
+    rgba(0, 0, 0, 0.06) 4px
+  );
+}
+
+/* =============================================
+   APP LAYOUT
+   ============================================= */
+
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-height: 100vh;
+}
+
+/* =============================================
+   HEADER
+   ============================================= */
+
+#header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: var(--border-w) solid var(--border);
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#logo {
+  font-size: 1.4rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-shadow: 3px 3px 0px var(--shadow);
+}
+
+#header-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* =============================================
+   THEME SWATCH BUTTONS
+   ============================================= */
+
+.btn-theme {
+  width: 22px;
+  height: 22px;
+  border: var(--border-w) solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.05s, box-shadow 0.05s;
+  flex-shrink: 0;
+}
+
+.btn-theme[data-theme="dark"]   { background: var(--swatch-dark); }
+.btn-theme[data-theme="bright"] { background: var(--swatch-bright); }
+.btn-theme[data-theme="arctic"] { background: var(--swatch-arctic); }
+
+.btn-theme.active {
+  box-shadow: 3px 3px 0px var(--accent);
+  transform: translate(-1px, -1px);
+}
+
+/* =============================================
+   ICON BUTTONS (small header buttons)
+   ============================================= */
+
+.btn-icon {
+  background: transparent;
+  color: var(--text-dim);
+  border: var(--border-w) solid var(--text-dim);
+  padding: 5px 8px;
+  font-family: var(--font);
+  font-size: 0.55rem;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: color 0.1s, border-color 0.1s;
+}
+
+.btn-icon:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* =============================================
+   PENGUIN STAGE DISPLAY
+   ============================================= */
+
+#stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+#penguin-frame {
+  width: 200px;
+  height: 200px;
+  border: var(--border-w) solid var(--border);
+  box-shadow: 6px 6px 0px var(--shadow);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+#penguin-img {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  /* No CSS transition — stage swaps are instant */
+}
+
+/* Placeholder when image is missing */
+#penguin-img::after {
+  content: '🐧';
+  font-size: 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* =============================================
+   PROGRESS BAR (5 pixel blocks)
+   ============================================= */
+
+#progress-bar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+
+.progress-block {
+  flex: 1;
+  max-width: 60px;
+  height: 18px;
+  border: var(--border-w) solid var(--border);
+  background: transparent;
+}
+
+.progress-block.filled {
+  background: var(--pb-fill);
+}
+
+.progress-block.active {
+  background: var(--pb-fill);
+  animation: pulse 1s step-start infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.35; }
+}
+
+/* =============================================
+   TIMER
+   ============================================= */
+
+#timer-section {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+#mode-label {
+  font-size: 0.8rem;
+  color: var(--accent);
+  letter-spacing: 6px;
+}
+
+#timer-display {
+  font-size: 4rem;
+  color: var(--text);
+  letter-spacing: 4px;
+  text-shadow: 4px 4px 0px var(--shadow);
+  line-height: 1;
+}
+
+/* =============================================
+   CONTROL BUTTONS
+   ============================================= */
+
+#controls {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--btn-text);
+  border: var(--border-w) solid var(--border);
+  padding: 14px 28px;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 5px 5px 0px var(--shadow);
+  border-radius: var(--radius);
+  letter-spacing: 1px;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+
+.btn-primary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px var(--shadow);
+}
+
+.btn-primary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0px var(--shadow);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: var(--border-w) solid var(--border);
+  padding: 14px 28px;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: 5px 5px 0px var(--border);
+  border-radius: var(--radius);
+  letter-spacing: 1px;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+
+.btn-secondary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px var(--border);
+}
+
+.btn-secondary:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0px var(--border);
+}
+
+/* =============================================
+   STATS BAR
+   ============================================= */
+
+#stats-bar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: var(--border-w) solid var(--border);
+  padding: 12px 16px;
+  background: var(--bg-card);
+  box-shadow: 5px 5px 0px var(--shadow);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.stat-label {
+  font-size: 0.55rem;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+
+#session-blocks {
+  display: flex;
+  gap: 8px;
+}
+
+.session-block {
+  width: 22px;
+  height: 22px;
+  border: var(--border-w) solid var(--border);
+  background: transparent;
+  transition: background 0.1s;
+}
+
+.session-block.filled {
+  background: var(--sb-fill);
+}
+
+#fish-counter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#fish-emoji {
+  font-size: 1.4rem;
+}
+
+#fish-count-display {
+  font-size: 1.4rem;
+  color: var(--text);
+}
+
+/* =============================================
+   AUDIO CONTROLS
+   ============================================= */
+
+#audio-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: var(--border-w) solid var(--border);
+  padding: 10px 14px;
+  background: var(--bg-card);
+}
+
+#audio-controls .stat-label {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+#audio-controls input[type="range"] {
+  width: 70px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 14px;
+}
+
+/* =============================================
+   YOUTUBE MUSIC CONTROLS
+   ============================================= */
+
+#yt-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: var(--border-w) solid var(--border);
+  padding: 10px 14px;
+  background: var(--bg-card);
+}
+
+#yt-url-input {
+  flex: 1;
+  min-width: 120px;
+  background: var(--bg);
+  color: var(--text);
+  border: var(--border-w) solid var(--border);
+  font-family: var(--font);
+  font-size: 0.5rem;
+  padding: 8px;
+  border-radius: var(--radius);
+}
+
+#yt-url-input::placeholder {
+  color: var(--text-dim);
+  font-family: var(--font);
+  font-size: 0.5rem;
+}
+
+/* Hidden YouTube player — audio only */
+#yt-player-wrap {
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  position: absolute;
+  pointer-events: none;
+}
+
+/* =============================================
+   MODALS (Feed + Settings)
+   ============================================= */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-box {
+  background: var(--bg-card);
+  border: var(--border-w) solid var(--border);
+  box-shadow: 8px 8px 0px var(--shadow);
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 360px;
+  width: 90%;
+}
+
+.modal-title {
+  font-size: 1.1rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-shadow: 3px 3px 0px var(--shadow);
+}
+
+.modal-subtitle {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+
+/* =============================================
+   FEED ARENA (inside feed modal)
+   ============================================= */
+
+#feed-arena {
+  position: relative;
+  width: 240px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+#modal-penguin {
+  width: 110px;
+  height: 110px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  object-fit: contain;
+}
+
+#fish-icon {
+  font-size: 3rem;
+  cursor: pointer;
+  user-select: none;
+  display: inline-block;
+  transition: transform 0.1s;
+  position: relative;
+}
+
+#fish-icon:hover {
+  transform: scale(1.2);
+}
+
+/* Fish flying toward penguin */
+#fish-icon.flying {
+  animation: fish-fly 0.55s ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes fish-fly {
+  0%   { transform: translate(0, 0)     scale(1);   opacity: 1; }
+  70%  { transform: translate(-130px, -15px) scale(0.55); opacity: 0.8; }
+  100% { transform: translate(-150px, -8px)  scale(0);   opacity: 0; }
+}
+
+#feed-instruction {
+  font-size: 0.65rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  min-height: 1.2rem;
+  text-align: center;
+}
+
+#modal-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+#modal-actions .btn-primary,
+#modal-actions .btn-secondary {
+  padding: 10px 18px;
+  font-size: 0.65rem;
+}
+
+/* =============================================
+   SETTINGS PANEL
+   ============================================= */
+
+.settings-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.settings-row label {
+  font-size: 0.65rem;
+  color: var(--text);
+  letter-spacing: 0.5px;
+}
+
+.settings-row input[type="number"] {
+  width: 72px;
+  background: var(--bg);
+  color: var(--text);
+  border: var(--border-w) solid var(--border);
+  font-family: var(--font);
+  font-size: 1rem;
+  padding: 8px;
+  text-align: center;
+  border-radius: var(--radius);
+}
+
+#settings-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+#settings-actions .btn-primary,
+#settings-actions .btn-secondary {
+  padding: 10px 18px;
+  font-size: 0.65rem;
+}
+
+/* =============================================
+   RESPONSIVE — MOBILE
+   ============================================= */
+
+@media (max-width: 500px) {
+  #logo { font-size: 1rem; }
+  #timer-display { font-size: 3rem; }
+
+  #penguin-frame {
+    width: 160px;
+    height: 160px;
+  }
+  #penguin-img {
+    width: 140px;
+    height: 140px;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    padding: 12px 18px;
+    font-size: 0.75rem;
+  }
+
+  #stats-bar { flex-direction: column; align-items: flex-start; }
+}

@@ -1,0 +1,30 @@
+DROP YOUR 7 PENGUIN IMAGES IN THIS FOLDER
+==========================================
+
+Name them EXACTLY like this (lowercase, no spaces):
+
+  sleepy.png      — Focus 0–20%:  eyes closed, head drooping, maybe zzz pixels
+  waking.png      — Focus 20–40%: half-open squint eyes, head lifting
+  awake.png       — Focus 40–60%: eyes open, body upright, neutral
+  happy.png       — Focus 60–80%: happy squint eyes, small smile
+  veryhappy.png   — Focus 80–100%: arms raised, big grin, sparkles!
+  eating.png      — Feed modal:   beak open wide, excited eyes
+  resting.png     — Break mode:   relaxed, contented half-closed eyes
+
+CANVAS SIZE: 200 x 200 pixels
+FORMAT: PNG with transparent background
+STYLE: Pixel art — hard edges, no anti-aliasing
+
+RECOMMENDED FREE TOOLS:
+  - Piskel (browser, free): https://www.piskelapp.com
+  - Libresprite (desktop, free): https://libresprite.github.io
+  - Aseprite (desktop, paid): https://www.aseprite.org
+
+TIPS:
+  - Classic penguin: black body, white belly, orange beak + feet
+  - Keep the body position consistent across all 7 so it doesn't jump
+  - Give your penguin a personality! Scarf, bow, glasses — go wild
+  - Work at 4x zoom then export at 200x200
+
+The site works without the images (it just shows a broken image icon),
+so you can open it in the browser and test everything while you draw!

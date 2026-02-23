@@ -1,0 +1,20 @@
+DROP YOUR AMBIENT SOUND FILE HERE
+==================================
+
+Name it exactly:  ambient.mp3
+
+This is optional! The timer works fine without it.
+The "PLAY AMB" button will show "NO FILE!" if the file is missing.
+
+IDEAS FOR AMBIENT SOUNDS:
+  - Lo-fi hip hop / study beats
+  - Rain or ocean waves
+  - Café background noise
+  - Forest / nature sounds
+
+WHERE TO FIND FREE AMBIENT SOUNDS:
+  - https://mynoise.net (free to use)
+  - https://lofi.cafe
+  - https://freesound.org
+
+Just download an MP3, rename it to "ambient.mp3", and drop it here!

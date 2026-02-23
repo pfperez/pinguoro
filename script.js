@@ -1,0 +1,648 @@
+/* =============================================
+   PINGUORO — script.js
+   All timer, penguin, audio, and UI logic
+   ============================================= */
+
+'use strict';
+
+/* =============================================
+   SECTION 1: STATE
+   ============================================= */
+
+const state = {
+  mode:              'focus',   // 'focus' | 'break'
+  timeRemaining:     25 * 60,   // seconds
+  totalTime:         25 * 60,   // seconds for current mode
+  running:           false,
+  penguinStage:      0,         // 0–4 during focus
+  sessionsCompleted: 0,         // this round (resets at 4)
+  totalSessions:     0,         // ever
+  fishCount:         0,         // ever
+  theme:             'dark',
+  ambientPlaying:    false,
+  focusDuration:     25,        // minutes
+  breakDuration:     5,         // minutes
+  intervalId:        null,
+  sfxEnabled:        true,
+};
+
+/* =============================================
+   SECTION 2: DOM REFERENCES
+   ============================================= */
+
+const $ = id => document.getElementById(id);
+
+const DOM = {
+  penguinImg:        $('penguin-img'),
+  timerDisplay:      $('timer-display'),
+  modeLabel:         $('mode-label'),
+  btnStart:          $('btn-start'),
+  btnReset:          $('btn-reset'),
+  progressBlocks:    [0, 1, 2, 3, 4].map(i => $(`pb-${i}`)),
+  sessionBlocks:     [0, 1, 2, 3].map(i => $(`sb-${i}`)),
+  fishCountDisplay:  $('fish-count-display'),
+  modalFeed:         $('modal-feed'),
+  modalPenguin:      $('modal-penguin'),
+  fishIcon:          $('fish-icon'),
+  btnStartBreak:     $('btn-start-break'),
+  btnSkipBreak:      $('btn-skip-break'),
+  feedInstruction:   $('feed-instruction'),
+  panelSettings:     $('panel-settings'),
+  inputFocusMins:    $('input-focus-mins'),
+  inputBreakMins:    $('input-break-mins'),
+  btnSettingsSave:   $('btn-settings-save'),
+  btnSettingsClose:  $('btn-settings-close'),
+  btnSettingsOpen:   $('btn-settings-open'),
+  btnSoundToggle:    $('btn-sound-toggle'),
+  volSfx:            $('vol-sfx'),
+  volAmbient:        $('vol-ambient'),
+  ytUrlInput:        $('yt-url-input'),
+  btnYtLoad:         $('btn-yt-load'),
+  btnYtPlay:         $('btn-yt-play'),
+  btnYtPause:        $('btn-yt-pause'),
+  themeButtons:      document.querySelectorAll('.btn-theme'),
+};
+
+/* =============================================
+   SECTION 3: AUDIO ENGINE
+   ============================================= */
+
+let audioCtx = null;
+let ytPlayer = null;
+let ytReady  = false;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  return audioCtx;
+}
+
+// 8-bit alarm: 3 ascending square-wave beeps
+function playAlarm() {
+  if (!state.sfxEnabled) return;
+  const ctx = getAudioCtx();
+  const vol = parseFloat(DOM.volSfx.value);
+  const freqs = [440, 554, 659];
+
+  freqs.forEach((freq, i) => {
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const t = ctx.currentTime + i * 0.28;
+    gain.gain.setValueAtTime(vol * 0.35, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    osc.start(t);
+    osc.stop(t + 0.24);
+  });
+}
+
+// Short UI click sound
+function playClick() {
+  if (!state.sfxEnabled) return;
+  const ctx = getAudioCtx();
+  const vol = parseFloat(DOM.volSfx.value);
+  const osc  = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.type = 'square';
+  osc.frequency.value = 200;
+  gain.gain.setValueAtTime(vol * 0.18, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.06);
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + 0.07);
+}
+
+// Happy "yum" sound — descending two-tone
+function playYum() {
+  if (!state.sfxEnabled) return;
+  const ctx = getAudioCtx();
+  const vol = parseFloat(DOM.volSfx.value);
+  [660, 440].forEach((freq, i) => {
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    const t = ctx.currentTime + i * 0.12;
+    gain.gain.setValueAtTime(vol * 0.28, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    osc.start(t);
+    osc.stop(t + 0.12);
+  });
+}
+
+// Extract YouTube video ID from various URL formats
+function extractYouTubeId(url) {
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// Called automatically by the YouTube IFrame API when ready
+window.onYouTubeIframeAPIReady = function () {
+  ytPlayer = new YT.Player('yt-player', {
+    height: '1',
+    width: '1',
+    playerVars: {
+      autoplay: 0,
+      controls: 0,
+      loop: 1,
+    },
+    events: {
+      onReady: function () {
+        ytReady = true;
+        ytPlayer.setVolume(parseInt(DOM.volAmbient.value, 10));
+      },
+      onStateChange: function (e) {
+        // Loop the video when it ends
+        if (e.data === YT.PlayerState.ENDED) {
+          ytPlayer.seekTo(0);
+          ytPlayer.playVideo();
+        }
+      },
+    },
+  });
+};
+
+function loadYouTubeVideo() {
+  const url = DOM.ytUrlInput.value.trim();
+  const id  = extractYouTubeId(url);
+  if (!id) {
+    DOM.ytUrlInput.value = '';
+    DOM.ytUrlInput.placeholder = 'INVALID LINK!';
+    setTimeout(() => { DOM.ytUrlInput.placeholder = 'PASTE YOUTUBE LINK...'; }, 2000);
+    return;
+  }
+  if (ytReady) {
+    ytPlayer.loadVideoById(id);
+    ytPlayer.setVolume(parseInt(DOM.volAmbient.value, 10));
+  }
+}
+
+function ytPlay() {
+  if (ytReady && ytPlayer.getVideoData && ytPlayer.getVideoData().video_id) {
+    ytPlayer.playVideo();
+  }
+}
+
+function ytPause() {
+  if (ytReady) {
+    ytPlayer.pauseVideo();
+  }
+}
+
+/* =============================================
+   SECTION 4: TIMER LOGIC
+   ============================================= */
+
+function startTimer() {
+  if (state.running) return;
+  getAudioCtx(); // Unlock audio context on first interaction
+  state.running = true;
+  DOM.btnStart.textContent = 'PAUSE';
+  state.intervalId = setInterval(tick, 1000);
+}
+
+function pauseTimer() {
+  if (!state.running) return;
+  state.running = false;
+  clearInterval(state.intervalId);
+  state.intervalId = null;
+  DOM.btnStart.textContent = 'RESUME';
+}
+
+function resetTimer() {
+  clearInterval(state.intervalId);
+  state.intervalId = null;
+  state.running = false;
+  state.penguinStage = 0;
+  state.timeRemaining = (state.mode === 'focus' ? state.focusDuration : state.breakDuration) * 60;
+  state.totalTime     = state.timeRemaining;
+  DOM.btnStart.textContent = 'START';
+  renderTimer();
+  renderProgressBar();
+  renderPenguin();
+}
+
+function tick() {
+  state.timeRemaining -= 1;
+
+  if (state.timeRemaining <= 0) {
+    state.timeRemaining = 0;
+    clearInterval(state.intervalId);
+    state.intervalId = null;
+    state.running = false;
+    renderTimer();
+    onTimerEnd();
+    return;
+  }
+
+  updateStage();
+  renderTimer();
+}
+
+function onTimerEnd() {
+  playAlarm();
+  if (state.mode === 'focus') {
+    incrementSession();
+    showFeedModal();
+  } else {
+    // Break ended — switch to focus, wait for user to press START
+    switchToFocus();
+  }
+}
+
+/* =============================================
+   SECTION 5: STAGE LOGIC
+   ============================================= */
+
+function updateStage() {
+  if (state.mode !== 'focus') return;
+  const elapsed  = state.totalTime - state.timeRemaining;
+  const newStage = Math.min(Math.floor((elapsed / state.totalTime) * 5), 4);
+  if (newStage !== state.penguinStage) {
+    state.penguinStage = newStage;
+    renderPenguin();
+    renderProgressBar();
+  }
+}
+
+/* =============================================
+   SECTION 6: RENDER FUNCTIONS
+   ============================================= */
+
+const STAGE_IMAGES = ['sleepy', 'waking', 'awake', 'happy', 'veryhappy'];
+
+function formatTime(seconds) {
+  const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const s = String(seconds % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function renderTimer() {
+  DOM.timerDisplay.textContent = formatTime(state.timeRemaining);
+}
+
+function renderPenguin() {
+  if (state.mode === 'break') {
+    DOM.penguinImg.src = 'penguin/resting.png';
+  } else {
+    DOM.penguinImg.src = `penguin/${STAGE_IMAGES[state.penguinStage]}.png`;
+  }
+}
+
+function renderProgressBar() {
+  DOM.progressBlocks.forEach((block, i) => {
+    block.classList.remove('filled', 'active');
+    if (state.mode === 'break') return; // Clear bar during break
+    if (i < state.penguinStage) {
+      block.classList.add('filled');
+    } else if (i === state.penguinStage) {
+      block.classList.add('active');
+    }
+  });
+}
+
+function renderSessionBlocks() {
+  DOM.sessionBlocks.forEach((block, i) => {
+    block.classList.toggle('filled', i < state.sessionsCompleted);
+  });
+}
+
+function renderFishCount() {
+  DOM.fishCountDisplay.textContent = state.fishCount;
+}
+
+function renderModeLabel() {
+  DOM.modeLabel.textContent = state.mode === 'focus' ? 'FOCUS' : 'BREAK';
+}
+
+function renderAll() {
+  renderTimer();
+  renderPenguin();
+  renderProgressBar();
+  renderSessionBlocks();
+  renderFishCount();
+  renderModeLabel();
+}
+
+/* =============================================
+   SECTION 7: THEME
+   ============================================= */
+
+function applyTheme(themeName) {
+  state.theme = themeName;
+  document.documentElement.setAttribute('data-theme', themeName);
+  DOM.themeButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.theme === themeName);
+  });
+}
+
+/* =============================================
+   SECTION 8: MODE SWITCHING
+   ============================================= */
+
+function switchToBreak() {
+  state.mode = 'break';
+  state.timeRemaining = state.breakDuration * 60;
+  state.totalTime     = state.timeRemaining;
+  state.penguinStage  = 0;
+  DOM.btnStart.textContent = 'PAUSE';
+  renderModeLabel();
+  renderPenguin();
+  renderProgressBar();
+  renderTimer();
+}
+
+function switchToFocus() {
+  state.mode = 'focus';
+  state.timeRemaining = state.focusDuration * 60;
+  state.totalTime     = state.timeRemaining;
+  state.penguinStage  = 0;
+  DOM.btnStart.textContent = 'START';
+  renderModeLabel();
+  renderPenguin();
+  renderProgressBar();
+  renderTimer();
+}
+
+/* =============================================
+   SECTION 9: FEED MODAL
+   ============================================= */
+
+function showFeedModal() {
+  // Reset to "pre-eating" state
+  DOM.fishIcon.textContent = '🐟';
+  DOM.fishIcon.classList.remove('flying');
+  DOM.fishIcon.style.pointerEvents = 'auto';
+  DOM.fishIcon.style.opacity = '1';
+  DOM.feedInstruction.textContent = 'CLICK THE FISH!';
+  // Show sleepy/neutral penguin until fish is clicked
+  DOM.modalPenguin.src = `penguin/${STAGE_IMAGES[4]}.png`; // veryhappy — just finished!
+  DOM.modalFeed.classList.remove('hidden');
+}
+
+function hideFeedModal() {
+  DOM.modalFeed.classList.add('hidden');
+}
+
+function onFishClick() {
+  // Prevent double-click
+  DOM.fishIcon.style.pointerEvents = 'none';
+
+  // Animate fish flying to penguin
+  DOM.fishIcon.classList.add('flying');
+  DOM.feedInstruction.textContent = '';
+
+  // After fly animation completes
+  setTimeout(() => {
+    DOM.modalPenguin.src = 'penguin/eating.png';
+    playYum();
+    state.fishCount++;
+    renderFishCount();
+    saveToLocalStorage();
+    DOM.feedInstruction.textContent = 'YUM! 🎉';
+  }, 550);
+}
+
+function onStartBreak() {
+  hideFeedModal();
+  switchToBreak();
+  startTimer();
+}
+
+function onSkipBreak() {
+  hideFeedModal();
+  switchToFocus();
+}
+
+/* =============================================
+   SECTION 10: SESSION COUNTER
+   ============================================= */
+
+function incrementSession() {
+  state.totalSessions++;
+  state.sessionsCompleted++;
+  if (state.sessionsCompleted >= 4) {
+    state.sessionsCompleted = 0; // Reset round
+  }
+  renderSessionBlocks();
+  saveToLocalStorage();
+}
+
+/* =============================================
+   SECTION 11: SETTINGS PANEL
+   ============================================= */
+
+function openSettings() {
+  DOM.inputFocusMins.value = state.focusDuration;
+  DOM.inputBreakMins.value = state.breakDuration;
+  DOM.panelSettings.classList.remove('hidden');
+}
+
+function closeSettings() {
+  DOM.panelSettings.classList.add('hidden');
+}
+
+function saveSettings() {
+  const newFocus = parseInt(DOM.inputFocusMins.value, 10);
+  const newBreak = parseInt(DOM.inputBreakMins.value, 10);
+
+  if (!newFocus || newFocus < 1 || !newBreak || newBreak < 1) return;
+
+  const changed = (newFocus !== state.focusDuration || newBreak !== state.breakDuration);
+  state.focusDuration = newFocus;
+  state.breakDuration = newBreak;
+
+  // Only reset if not currently running
+  if (!state.running && changed) {
+    resetTimer();
+  }
+
+  closeSettings();
+  saveToLocalStorage();
+}
+
+/* =============================================
+   SECTION 12: LOCALSTORAGE PERSISTENCE
+   ============================================= */
+
+const LS_KEY = 'pinguoro_v1';
+
+function saveToLocalStorage() {
+  try {
+    const data = {
+      fishCount:     state.fishCount,
+      totalSessions: state.totalSessions,
+      theme:         state.theme,
+      focusDuration: state.focusDuration,
+      breakDuration: state.breakDuration,
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+  } catch (e) {
+    // Storage not available (private mode, etc.) — silently ignore
+  }
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    state.fishCount     = data.fishCount     ?? 0;
+    state.totalSessions = data.totalSessions ?? 0;
+    state.theme         = data.theme         ?? 'dark';
+    state.focusDuration = data.focusDuration ?? 25;
+    state.breakDuration = data.breakDuration ?? 5;
+    state.timeRemaining = state.focusDuration * 60;
+    state.totalTime     = state.timeRemaining;
+  } catch (e) {
+    // Corrupted data — start fresh
+  }
+}
+
+/* =============================================
+   SECTION 13: EVENT LISTENERS
+   ============================================= */
+
+function attachEventListeners() {
+
+  // Start / Pause / Resume
+  DOM.btnStart.addEventListener('click', () => {
+    playClick();
+    if (state.running) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  });
+
+  // Reset
+  DOM.btnReset.addEventListener('click', () => {
+    playClick();
+    pauseTimer();
+    resetTimer();
+  });
+
+  // Theme buttons
+  DOM.themeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.theme);
+      saveToLocalStorage();
+    });
+  });
+
+  // SFX toggle
+  DOM.btnSoundToggle.addEventListener('click', () => {
+    state.sfxEnabled = !state.sfxEnabled;
+    DOM.btnSoundToggle.textContent = state.sfxEnabled ? 'SFX ON' : 'SFX OFF';
+  });
+
+  // Music volume slider (YouTube)
+  DOM.volAmbient.addEventListener('input', () => {
+    if (ytReady) {
+      ytPlayer.setVolume(parseInt(DOM.volAmbient.value, 10));
+    }
+  });
+
+  // YouTube controls
+  DOM.btnYtLoad.addEventListener('click', () => {
+    playClick();
+    loadYouTubeVideo();
+  });
+  DOM.btnYtPlay.addEventListener('click', () => {
+    playClick();
+    ytPlay();
+  });
+  DOM.btnYtPause.addEventListener('click', () => {
+    playClick();
+    ytPause();
+  });
+  // Also load on Enter key in the URL input
+  DOM.ytUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadYouTubeVideo();
+  });
+
+  // Feed modal — fish click
+  DOM.fishIcon.addEventListener('click', onFishClick);
+
+  // Feed modal — action buttons
+  DOM.btnStartBreak.addEventListener('click', () => {
+    playClick();
+    onStartBreak();
+  });
+  DOM.btnSkipBreak.addEventListener('click', () => {
+    playClick();
+    onSkipBreak();
+  });
+
+  // Settings panel
+  DOM.btnSettingsOpen.addEventListener('click', () => {
+    playClick();
+    openSettings();
+  });
+  DOM.btnSettingsClose.addEventListener('click', () => {
+    playClick();
+    closeSettings();
+  });
+  DOM.btnSettingsSave.addEventListener('click', () => {
+    playClick();
+    saveSettings();
+  });
+
+  // Close modals on backdrop click
+  DOM.modalFeed.addEventListener('click', e => {
+    if (e.target === DOM.modalFeed) hideFeedModal();
+  });
+  DOM.panelSettings.addEventListener('click', e => {
+    if (e.target === DOM.panelSettings) closeSettings();
+  });
+
+  // Keyboard: Space = start/pause, R = reset, Escape = close modals
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return; // Don't intercept while typing
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.running) pauseTimer(); else startTimer();
+    }
+    if (e.code === 'KeyR') {
+      pauseTimer();
+      resetTimer();
+    }
+    if (e.code === 'Escape') {
+      hideFeedModal();
+      closeSettings();
+    }
+  });
+}
+
+/* =============================================
+   SECTION 14: INIT
+   ============================================= */
+
+function init() {
+  loadFromLocalStorage();
+  applyTheme(state.theme);
+
+  // Sync inputs with loaded state
+  DOM.inputFocusMins.value = state.focusDuration;
+  DOM.inputBreakMins.value = state.breakDuration;
+
+  renderAll();
+  attachEventListeners();
+}
+
+init();
