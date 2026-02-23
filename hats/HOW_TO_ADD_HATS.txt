@@ -1,0 +1,28 @@
+PINGUORO — Hat / Accessory Artwork Guide
+=========================================
+
+Place your accessory PNG files in this folder.
+Each image should be a TRANSPARENT PNG drawn at the same size as your penguin (373x373 pixels).
+
+Draw the accessory at the exact position it should appear ON the penguin.
+For example:
+  - A hat goes at the top of the canvas (where the penguin's head is)
+  - Sunglasses go at eye level
+  - A scarf goes around the neck area
+
+The image will be overlaid directly on top of the penguin at 0,0, so position matters!
+
+Required files (7 total):
+  1. hat.png          — Unlocks at 1 fish
+  2. scarf.png        — Unlocks at 3 fish
+  3. sunglasses.png   — Unlocks at 5 fish
+  4. bunny-ears.png   — Unlocks at 10 fish
+  5. headband.png     — Unlocks at 15 fish
+  6. shield.png       — Unlocks at 20 fish
+  7. builders-cap.png — Unlocks at 30 fish
+
+Tips:
+  - Use transparent background (PNG with alpha)
+  - Keep the same 373x373 canvas size as your penguin images
+  - Draw in the same pixel art style as your penguin
+  - Only draw the accessory, nothing else — the penguin is behind it

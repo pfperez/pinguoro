@@ -24,6 +24,9 @@ const state = {
   breakDuration:     5,         // minutes
   intervalId:        null,
   sfxEnabled:        true,
+  backgroundScene:   'none',    // 'none' | scene id
+  equippedItem:      null,      // wardrobe item id or null
+  todoVisible:       true,
 };
 
 /* =============================================
@@ -61,6 +64,23 @@ const DOM = {
   btnYtPlay:         $('btn-yt-play'),
   btnYtPause:        $('btn-yt-pause'),
   themeButtons:      document.querySelectorAll('.btn-theme'),
+  // Scene
+  sceneBg:           $('scene-bg'),
+  sceneButtons:      document.querySelectorAll('.btn-scene'),
+  // Wardrobe
+  penguinAccessory:  $('penguin-accessory'),
+  modalPenguinAccessory: $('modal-penguin-accessory'),
+  btnWardrobeOpen:   $('btn-wardrobe-open'),
+  panelWardrobe:     $('panel-wardrobe'),
+  wardrobeGrid:      $('wardrobe-grid'),
+  btnWardrobeClose:  $('btn-wardrobe-close'),
+  // To-Do
+  todoSection:       $('todo-section'),
+  todoBody:          $('todo-body'),
+  todoInput:         $('todo-input'),
+  todoList:          $('todo-list'),
+  btnTodoAdd:        $('btn-todo-add'),
+  btnTodoToggle:     $('btn-todo-toggle'),
 };
 
 /* =============================================
@@ -205,6 +225,191 @@ function ytPause() {
 }
 
 /* =============================================
+   SECTION 3B: BACKGROUND SCENES
+   ============================================= */
+
+function applyScene(sceneId) {
+  state.backgroundScene = sceneId;
+  if (sceneId === 'none') {
+    DOM.sceneBg.classList.add('hidden');
+    DOM.sceneBg.removeAttribute('src');
+  } else {
+    DOM.sceneBg.src = `scenes/${sceneId}.png`;
+    DOM.sceneBg.classList.remove('hidden');
+  }
+  DOM.sceneButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.scene === sceneId);
+  });
+  saveToLocalStorage();
+}
+
+/* =============================================
+   SECTION 3C: WARDROBE / HATS
+   ============================================= */
+
+const WARDROBE_ITEMS = [
+  { id: 'hat',          name: 'HAT',        cost: 1  },
+  { id: 'scarf',        name: 'SCARF',      cost: 3  },
+  { id: 'sunglasses',   name: 'SHADES',     cost: 5  },
+  { id: 'bunny-ears',   name: 'BUNNY',      cost: 10 },
+  { id: 'shield',       name: 'SHIELD',     cost: 15 },
+  { id: 'builders-cap', name: 'BUILDER',    cost: 20 },
+];
+
+function isItemUnlocked(item) {
+  return state.fishCount >= item.cost;
+}
+
+function equipItem(itemId) {
+  if (state.equippedItem === itemId) {
+    state.equippedItem = null; // unequip
+  } else {
+    state.equippedItem = itemId;
+  }
+  renderAccessory();
+  renderWardrobeGrid();
+  saveToLocalStorage();
+}
+
+function renderAccessory() {
+  if (state.equippedItem) {
+    DOM.penguinAccessory.src = `hats/${state.equippedItem}.png`;
+    DOM.penguinAccessory.classList.remove('hidden');
+    DOM.modalPenguinAccessory.src = `hats/${state.equippedItem}.png`;
+    DOM.modalPenguinAccessory.classList.remove('hidden');
+  } else {
+    DOM.penguinAccessory.classList.add('hidden');
+    DOM.penguinAccessory.removeAttribute('src');
+    DOM.modalPenguinAccessory.classList.add('hidden');
+    DOM.modalPenguinAccessory.removeAttribute('src');
+  }
+}
+
+function renderWardrobeGrid() {
+  DOM.wardrobeGrid.innerHTML = '';
+  WARDROBE_ITEMS.forEach(item => {
+    const unlocked = isItemUnlocked(item);
+    const equipped = state.equippedItem === item.id;
+    const div = document.createElement('div');
+    div.className = 'wardrobe-item' + (unlocked ? '' : ' locked') + (equipped ? ' equipped' : '');
+
+    const img = document.createElement('img');
+    img.className = 'wardrobe-item-img';
+    img.src = `hats/${item.id}.png`;
+    img.alt = item.name;
+
+    const name = document.createElement('span');
+    name.className = 'wardrobe-item-name';
+    name.textContent = item.name;
+
+    const cost = document.createElement('span');
+    cost.className = 'wardrobe-item-cost';
+    cost.textContent = unlocked ? (equipped ? 'WORN' : 'WEAR') : `${item.cost} FISH`;
+
+    div.appendChild(img);
+    div.appendChild(name);
+    div.appendChild(cost);
+
+    if (unlocked) {
+      div.addEventListener('click', () => {
+        playClick();
+        equipItem(item.id);
+      });
+    }
+
+    DOM.wardrobeGrid.appendChild(div);
+  });
+}
+
+function openWardrobe() {
+  renderWardrobeGrid();
+  DOM.panelWardrobe.classList.remove('hidden');
+}
+
+function closeWardrobe() {
+  DOM.panelWardrobe.classList.add('hidden');
+}
+
+/* =============================================
+   SECTION 3D: TO-DO LIST
+   ============================================= */
+
+const TASKS_LS_KEY = 'pinguoro_tasks';
+let tasks = [];
+let taskIdCounter = 0;
+
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem(TASKS_LS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    tasks = data.tasks || [];
+    taskIdCounter = data.nextId || 0;
+  } catch (e) { /* start fresh */ }
+}
+
+function saveTasks() {
+  try {
+    localStorage.setItem(TASKS_LS_KEY, JSON.stringify({ tasks, nextId: taskIdCounter }));
+  } catch (e) { /* silently ignore */ }
+}
+
+function addTask() {
+  const text = DOM.todoInput.value.trim();
+  if (!text) return;
+  tasks.push({ id: taskIdCounter++, text, done: false });
+  DOM.todoInput.value = '';
+  saveTasks();
+  renderTasks();
+}
+
+function toggleTask(id) {
+  const task = tasks.find(t => t.id === id);
+  if (task) task.done = !task.done;
+  saveTasks();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  renderTasks();
+}
+
+function renderTasks() {
+  DOM.todoList.innerHTML = '';
+  tasks.forEach(task => {
+    const li = document.createElement('li');
+    li.className = 'todo-item' + (task.done ? ' done' : '');
+
+    const checkbox = document.createElement('button');
+    checkbox.className = 'todo-checkbox';
+    checkbox.textContent = task.done ? 'X' : '';
+    checkbox.addEventListener('click', () => toggleTask(task.id));
+
+    const span = document.createElement('span');
+    span.className = 'todo-text';
+    span.textContent = task.text;
+
+    const del = document.createElement('button');
+    del.className = 'todo-delete';
+    del.textContent = 'X';
+    del.addEventListener('click', () => deleteTask(task.id));
+
+    li.appendChild(checkbox);
+    li.appendChild(span);
+    li.appendChild(del);
+    DOM.todoList.appendChild(li);
+  });
+}
+
+function toggleTodoVisible() {
+  state.todoVisible = !state.todoVisible;
+  DOM.todoBody.classList.toggle('hidden', !state.todoVisible);
+  DOM.btnTodoToggle.textContent = state.todoVisible ? 'HIDE' : 'SHOW';
+}
+
+/* =============================================
    SECTION 4: TIMER LOGIC
    ============================================= */
 
@@ -337,6 +542,8 @@ function renderAll() {
   renderSessionBlocks();
   renderFishCount();
   renderModeLabel();
+  renderAccessory();
+  renderTasks();
 }
 
 /* =============================================
@@ -485,11 +692,13 @@ const LS_KEY = 'pinguoro_v1';
 function saveToLocalStorage() {
   try {
     const data = {
-      fishCount:     state.fishCount,
-      totalSessions: state.totalSessions,
-      theme:         state.theme,
-      focusDuration: state.focusDuration,
-      breakDuration: state.breakDuration,
+      fishCount:       state.fishCount,
+      totalSessions:   state.totalSessions,
+      theme:           state.theme,
+      focusDuration:   state.focusDuration,
+      breakDuration:   state.breakDuration,
+      backgroundScene: state.backgroundScene,
+      equippedItem:    state.equippedItem,
     };
     localStorage.setItem(LS_KEY, JSON.stringify(data));
   } catch (e) {
@@ -502,13 +711,15 @@ function loadFromLocalStorage() {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw) return;
     const data = JSON.parse(raw);
-    state.fishCount     = data.fishCount     ?? 0;
-    state.totalSessions = data.totalSessions ?? 0;
-    state.theme         = data.theme         ?? 'dark';
-    state.focusDuration = data.focusDuration ?? 25;
-    state.breakDuration = data.breakDuration ?? 5;
-    state.timeRemaining = state.focusDuration * 60;
-    state.totalTime     = state.timeRemaining;
+    state.fishCount       = data.fishCount       ?? 0;
+    state.totalSessions   = data.totalSessions   ?? 0;
+    state.theme           = data.theme           ?? 'dark';
+    state.focusDuration   = data.focusDuration   ?? 25;
+    state.breakDuration   = data.breakDuration   ?? 5;
+    state.backgroundScene = data.backgroundScene ?? 'none';
+    state.equippedItem    = data.equippedItem    ?? null;
+    state.timeRemaining   = state.focusDuration * 60;
+    state.totalTime       = state.timeRemaining;
   } catch (e) {
     // Corrupted data — start fresh
   }
@@ -603,12 +814,46 @@ function attachEventListeners() {
     saveSettings();
   });
 
+  // Scene buttons
+  DOM.sceneButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      playClick();
+      applyScene(btn.dataset.scene);
+    });
+  });
+
+  // Wardrobe
+  DOM.btnWardrobeOpen.addEventListener('click', () => {
+    playClick();
+    openWardrobe();
+  });
+  DOM.btnWardrobeClose.addEventListener('click', () => {
+    playClick();
+    closeWardrobe();
+  });
+
+  // To-Do
+  DOM.btnTodoAdd.addEventListener('click', () => {
+    playClick();
+    addTask();
+  });
+  DOM.todoInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+  DOM.btnTodoToggle.addEventListener('click', () => {
+    playClick();
+    toggleTodoVisible();
+  });
+
   // Close modals on backdrop click
   DOM.modalFeed.addEventListener('click', e => {
     if (e.target === DOM.modalFeed) hideFeedModal();
   });
   DOM.panelSettings.addEventListener('click', e => {
     if (e.target === DOM.panelSettings) closeSettings();
+  });
+  DOM.panelWardrobe.addEventListener('click', e => {
+    if (e.target === DOM.panelWardrobe) closeWardrobe();
   });
 
   // Keyboard: Space = start/pause, R = reset, Escape = close modals
@@ -625,6 +870,7 @@ function attachEventListeners() {
     if (e.code === 'Escape') {
       hideFeedModal();
       closeSettings();
+      closeWardrobe();
     }
   });
 }
@@ -635,7 +881,9 @@ function attachEventListeners() {
 
 function init() {
   loadFromLocalStorage();
+  loadTasks();
   applyTheme(state.theme);
+  applyScene(state.backgroundScene);
 
   // Sync inputs with loaded state
   DOM.inputFocusMins.value = state.focusDuration;

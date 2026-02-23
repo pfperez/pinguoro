@@ -1,0 +1,22 @@
+PINGUORO — Background Scene Artwork Guide
+==========================================
+
+Place your scene PNG files in this folder.
+Each image should be 200x200 pixels (the size of the penguin frame).
+
+The scene will appear BEHIND the penguin, so:
+  - Keep the center area lighter/simpler so the penguin stays visible
+  - Frame details around the edges
+  - Use your pixel art style to match the rest of the app
+
+Required files (5 total):
+  1. igloo.png  — Igloo scene (snowy ground, igloo)
+  2. japan.png  — Japan scene (cherry blossoms, torii gate, etc.)
+  3. paris.png  — Paris scene (Eiffel Tower, cafe vibes)
+  4. cabin.png  — Cabin scene (cozy log cabin, fireplace glow)
+  5. cafe.png   — Cafe scene (coffee shop interior, warm tones)
+
+Tips:
+  - 200x200 pixels, PNG format
+  - Keep it simple — the penguin is the star, the scene is just a backdrop
+  - Use colors that work across all 3 themes (or keep them neutral)
