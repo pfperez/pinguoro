@@ -63,6 +63,7 @@ const DOM = {
   btnYtLoad:         $('btn-yt-load'),
   btnYtPlay:         $('btn-yt-play'),
   btnYtPause:        $('btn-yt-pause'),
+  ytStatus:          $('yt-status'),
   themeButtons:      document.querySelectorAll('.btn-theme'),
   // Scene
   sceneButtons:      document.querySelectorAll('.btn-scene'),
@@ -159,18 +160,37 @@ function playYum() {
 // Extract YouTube video ID from various URL formats
 function extractYouTubeId(url) {
   const patterns = [
-    /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/,
     /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
     /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:music\.youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/,
   ];
   for (const p of patterns) {
     const m = url.match(p);
     if (m) return m[1];
   }
+  // Last resort — check if it's just an 11-char video ID on its own
+  const bare = url.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(bare)) return bare;
   return null;
 }
 
 // Called automatically by the YouTube IFrame API when ready
+let pendingVideoId = null;
+
+function ytShowStatus(msg, type) {
+  DOM.ytStatus.textContent = msg;
+  DOM.ytStatus.className = type || '';
+  DOM.ytStatus.classList.remove('hidden');
+}
+
+function ytHideStatus() {
+  DOM.ytStatus.classList.add('hidden');
+  DOM.ytStatus.className = 'hidden';
+}
+
 window.onYouTubeIframeAPIReady = function () {
   ytPlayer = new YT.Player('yt-player', {
     height: '1',
@@ -178,19 +198,41 @@ window.onYouTubeIframeAPIReady = function () {
     playerVars: {
       autoplay: 0,
       controls: 0,
-      loop: 1,
     },
     events: {
       onReady: function () {
         ytReady = true;
         ytPlayer.setVolume(parseInt(DOM.volAmbient.value, 10));
+        // If user clicked LOAD before API was ready, load now
+        if (pendingVideoId) {
+          ytShowStatus('LOADING', 'loading');
+          ytPlayer.loadVideoById(pendingVideoId);
+          pendingVideoId = null;
+        }
       },
       onStateChange: function (e) {
-        // Loop the video when it ends
-        if (e.data === YT.PlayerState.ENDED) {
+        if (e.data === YT.PlayerState.PLAYING) {
+          ytShowStatus('PLAYING', '');
+          setTimeout(ytHideStatus, 2000);
+        } else if (e.data === YT.PlayerState.BUFFERING) {
+          ytShowStatus('LOADING', 'loading');
+        } else if (e.data === YT.PlayerState.ENDED) {
+          // Loop the video
           ytPlayer.seekTo(0);
           ytPlayer.playVideo();
+        } else if (e.data === YT.PlayerState.PAUSED) {
+          ytShowStatus('PAUSED', '');
         }
+      },
+      onError: function (e) {
+        const errors = {
+          2: 'BAD LINK',
+          5: 'VIDEO ERROR',
+          100: 'NOT FOUND',
+          101: 'BLOCKED',
+          150: 'BLOCKED',
+        };
+        ytShowStatus(errors[e.data] || 'ERROR', 'error');
       },
     },
   });
@@ -200,21 +242,31 @@ function loadYouTubeVideo() {
   const url = DOM.ytUrlInput.value.trim();
   const id  = extractYouTubeId(url);
   if (!id) {
-    DOM.ytUrlInput.value = '';
-    DOM.ytUrlInput.placeholder = 'INVALID LINK!';
-    setTimeout(() => { DOM.ytUrlInput.placeholder = 'PASTE YOUTUBE LINK...'; }, 2000);
+    ytShowStatus('BAD LINK', 'error');
+    setTimeout(ytHideStatus, 2000);
     return;
   }
   if (ytReady) {
+    ytShowStatus('LOADING', 'loading');
     ytPlayer.loadVideoById(id);
     ytPlayer.setVolume(parseInt(DOM.volAmbient.value, 10));
+  } else {
+    pendingVideoId = id;
+    ytShowStatus('WAITING', 'loading');
   }
 }
 
 function ytPlay() {
-  if (ytReady && ytPlayer.getVideoData && ytPlayer.getVideoData().video_id) {
-    ytPlayer.playVideo();
+  if (!ytReady) {
+    ytShowStatus('WAITING', 'loading');
+    return;
   }
+  // If no video loaded yet, load from the input field first
+  if (!ytPlayer.getVideoData || !ytPlayer.getVideoData().video_id) {
+    loadYouTubeVideo();
+    return;
+  }
+  ytPlayer.playVideo();
 }
 
 function ytPause() {
@@ -247,12 +299,10 @@ function applyScene(sceneId) {
    ============================================= */
 
 const WARDROBE_ITEMS = [
-  { id: 'hat',          name: 'HAT',        cost: 1  },
-  { id: 'scarf',        name: 'SCARF',      cost: 3  },
-  { id: 'sunglasses',   name: 'SHADES',     cost: 5  },
-  { id: 'bunny-ears',   name: 'BUNNY',      cost: 10 },
-  { id: 'shield',       name: 'SHIELD',     cost: 15 },
-  { id: 'builders-cap', name: 'BUILDER',    cost: 20 },
+  { id: 'hat',          name: 'HAT',      cost: 1,  top: '-8%',  left: '10%', width: '80%', height: '40%' },
+  { id: 'sunglasses',   name: 'SHADES',   cost: 3,  top: '31%', left: '4%', width: '85%', height: '25%' },
+  { id: 'shield',       name: 'SHIELD',   cost: 5, top: '40%', left: '50%',  width: '40%', height: '50%' },
+  { id: 'builders-cap', name: 'BUILDER',  cost: 8, top: '0%',  left: '10%', width: '80%', height: '40%' },
 ];
 
 function isItemUnlocked(item) {
@@ -272,10 +322,23 @@ function equipItem(itemId) {
 
 function renderAccessory() {
   if (state.equippedItem) {
+    const item = WARDROBE_ITEMS.find(i => i.id === state.equippedItem);
     DOM.penguinAccessory.src = `hats/${state.equippedItem}.png`;
     DOM.penguinAccessory.classList.remove('hidden');
     DOM.modalPenguinAccessory.src = `hats/${state.equippedItem}.png`;
     DOM.modalPenguinAccessory.classList.remove('hidden');
+    if (item) {
+      // Main penguin frame
+      DOM.penguinAccessory.style.top = item.top;
+      DOM.penguinAccessory.style.left = item.left;
+      DOM.penguinAccessory.style.width = item.width;
+      DOM.penguinAccessory.style.height = item.height;
+      // Feed modal (same proportions)
+      DOM.modalPenguinAccessory.style.top = item.top;
+      DOM.modalPenguinAccessory.style.left = item.left;
+      DOM.modalPenguinAccessory.style.width = item.width;
+      DOM.modalPenguinAccessory.style.height = item.height;
+    }
   } else {
     DOM.penguinAccessory.classList.add('hidden');
     DOM.penguinAccessory.removeAttribute('src');
@@ -375,11 +438,41 @@ function deleteTask(id) {
   renderTasks();
 }
 
+let draggedTaskIndex = null;
+
 function renderTasks() {
   DOM.todoList.innerHTML = '';
-  tasks.forEach(task => {
+  tasks.forEach((task, index) => {
     const li = document.createElement('li');
     li.className = 'todo-item' + (task.done ? ' done' : '');
+    li.draggable = true;
+
+    li.addEventListener('dragstart', () => {
+      draggedTaskIndex = index;
+      li.style.opacity = '0.4';
+    });
+    li.addEventListener('dragend', () => {
+      draggedTaskIndex = null;
+      li.style.opacity = '1';
+      document.querySelectorAll('.todo-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+    });
+    li.addEventListener('dragover', e => {
+      e.preventDefault();
+      li.classList.add('drag-over');
+    });
+    li.addEventListener('dragleave', () => {
+      li.classList.remove('drag-over');
+    });
+    li.addEventListener('drop', e => {
+      e.preventDefault();
+      li.classList.remove('drag-over');
+      if (draggedTaskIndex !== null && draggedTaskIndex !== index) {
+        const moved = tasks.splice(draggedTaskIndex, 1)[0];
+        tasks.splice(index, 0, moved);
+        saveTasks();
+        renderTasks();
+      }
+    });
 
     const checkbox = document.createElement('button');
     checkbox.className = 'todo-checkbox';

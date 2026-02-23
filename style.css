@@ -117,6 +117,7 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   min-height: 100vh;
 }
@@ -471,6 +472,27 @@ html, body {
   font-size: 0.5rem;
 }
 
+#yt-status {
+  font-family: var(--font);
+  font-size: 0.5rem;
+  color: var(--text-dim);
+}
+
+#yt-status.error {
+  color: #e85555;
+}
+
+@keyframes dotPulse {
+  0%, 20% { content: '.'; }
+  40% { content: '..'; }
+  60%, 100% { content: '...'; }
+}
+
+#yt-status.loading::after {
+  content: '';
+  animation: dotPulse 1.2s infinite steps(1);
+}
+
 /* Hidden YouTube player — audio only */
 #yt-player-wrap {
   width: 0;
@@ -655,15 +677,11 @@ body.has-scene {
 
 #penguin-accessory {
   position: absolute;
-  inset: 0;
-  width: 180px;
-  height: 180px;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   z-index: 2;
   pointer-events: none;
-  margin: auto;
 }
 
 #penguin-accessory.hidden { display: none; }
@@ -748,7 +766,7 @@ body.has-scene {
   color: var(--text);
   border: var(--border-w) solid var(--border);
   font-family: var(--font);
-  font-size: 0.5rem;
+  font-size: 0.65rem;
   padding: 8px;
   border-radius: var(--radius);
 }
@@ -756,7 +774,7 @@ body.has-scene {
 #todo-input::placeholder {
   color: var(--text-dim);
   font-family: var(--font);
-  font-size: 0.5rem;
+  font-size: 0.65rem;
 }
 
 #todo-list {
@@ -772,12 +790,20 @@ body.has-scene {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   border: 2px solid var(--border);
   background: var(--bg);
   font-family: var(--font);
-  font-size: 0.5rem;
+  font-size: 0.65rem;
   color: var(--text);
+  cursor: grab;
+}
+
+.todo-item:active { cursor: grabbing; }
+
+.todo-item.drag-over {
+  border-color: var(--accent);
+  background: var(--bg-card);
 }
 
 .todo-item.done {
@@ -786,8 +812,8 @@ body.has-scene {
 }
 
 .todo-checkbox {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border: var(--border-w) solid var(--border);
   background: transparent;
   cursor: pointer;
@@ -797,7 +823,7 @@ body.has-scene {
   align-items: center;
   justify-content: center;
   font-family: var(--font);
-  font-size: 0.45rem;
+  font-size: 0.55rem;
   color: var(--accent);
 }
 
@@ -811,7 +837,7 @@ body.has-scene {
   border: none;
   color: var(--text-dim);
   font-family: var(--font);
-  font-size: 0.5rem;
+  font-size: 0.65rem;
   cursor: pointer;
   padding: 2px 4px;
   flex-shrink: 0;
@@ -899,9 +925,6 @@ body.has-scene {
 
 #modal-penguin-accessory {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
