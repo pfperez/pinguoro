@@ -791,6 +791,7 @@ function saveToLocalStorage() {
       breakDuration:   state.breakDuration,
       backgroundScene: state.backgroundScene,
       equippedItem:    state.equippedItem,
+      sfxEnabled:      state.sfxEnabled,
     };
     localStorage.setItem(LS_KEY, JSON.stringify(data));
   } catch (e) {
@@ -810,6 +811,7 @@ function loadFromLocalStorage() {
     state.breakDuration   = data.breakDuration   ?? 5;
     state.backgroundScene = data.backgroundScene ?? 'none';
     state.equippedItem    = data.equippedItem    ?? null;
+    state.sfxEnabled      = data.sfxEnabled      ?? true;
     state.timeRemaining   = state.focusDuration * 60;
     state.totalTime       = state.timeRemaining;
   } catch (e) {
@@ -852,6 +854,7 @@ function attachEventListeners() {
   DOM.btnSoundToggle.addEventListener('click', () => {
     state.sfxEnabled = !state.sfxEnabled;
     DOM.btnSoundToggle.textContent = state.sfxEnabled ? 'SFX ON' : 'SFX OFF';
+    saveToLocalStorage();
   });
 
   // Music volume slider (YouTube)
@@ -980,6 +983,7 @@ function init() {
   // Sync inputs with loaded state
   DOM.inputFocusMins.value = state.focusDuration;
   DOM.inputBreakMins.value = state.breakDuration;
+  DOM.btnSoundToggle.textContent = state.sfxEnabled ? 'SFX ON' : 'SFX OFF';
 
   renderAll();
   attachEventListeners();
